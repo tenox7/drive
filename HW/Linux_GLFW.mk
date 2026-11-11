@@ -42,6 +42,7 @@ debug:
 
 
 clean:
+	rm -f */*/*.d
 	rm */*.o
 	rm */*/*.o
 

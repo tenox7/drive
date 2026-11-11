@@ -15,7 +15,7 @@ HDRS=$(INC)hw_types.h $(INC)hw_strings.h $(INC)hw.h $(INC)hw_internal.h \
 
 OPTG=-O +Olibcalls
 CC=c89 -D_HPUX_SOURCE
-CFLAGS=$(OPTG) -I/usr/include/X11R5 -I$(INC)
+CFLAGS=$(OPTG) -I/usr/include/X11R5 -I$(INC) -MMD -MP
 
 all:	../$(OBJ)Gui.o
 
@@ -48,3 +48,7 @@ $(OBJ)hwRowCol.o:		hwRowCol.c $(HDRS)
 
 $(OBJ)hwToggle.o:		hwToggle.c $(HDRS)
 	$(CC) $(CFLAGS) hwToggle.c -c -o $@
+
+# Rebuild objects when a header they include changes: -MMD in CFLAGS
+# writes these .d files, and -MP lets a header be deleted.
+-include $(wildcard $(OBJ)*.d)

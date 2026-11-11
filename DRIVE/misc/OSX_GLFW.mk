@@ -2,7 +2,7 @@
 PDF_DEBUG=-g
 #OPTG=-O2
 OPTG=-g
-CFLAGS=$(OPTG) -DGLFW -DMAC -I../libnum -I../libphysics -I../include -I../../HW/Inc -I../libprims -I../../pdcurses -I../server/objects
+CFLAGS=$(OPTG) -DGLFW -DMAC -I../libnum -I../libphysics -I../include -I../../HW/Inc -I../libprims -I../../pdcurses -I../server/objects -MMD -MP
 
 all:    drive2pdf
 
@@ -29,4 +29,8 @@ drive2pdf:  $(OBJS) $(SRV_LIBS) $(IMPORTS)
 		$(SYSLIBS)
 
 clean:
-	rm -f *.o drive2pdf
+	rm -f *.o *.d drive2pdf
+
+# Rebuild objects when a header they include changes: -MMD in CFLAGS
+# writes these .d files, and -MP lets a header be deleted.
+-include $(wildcard *.d)

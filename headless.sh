@@ -42,11 +42,11 @@ export DISPLAY=:99
 # Host build artifacts must never leak into the Linux tree.
 rsync -a --delete --exclude ".git" --exclude "*.o" --exclude "*.a" \
     --exclude "*.png" --exclude "DRIVE/drive" --exclude "DRIVE/drive_server" \
-    --exclude "JPEG/Makefile" --exclude "JPEG/jconfig.h" \
+    --exclude "JPEG/Makefile" --exclude "JPEG/jconfig.h" --exclude "*.d" \
     /srcro/ /build/src/
 cd /build/src
 rm -f DRIVE/drive DRIVE/drive_server JPEG/Makefile JPEG/jconfig.h
-find . \( -name "*.o" -o -name "*.a" \) -delete
+find . \( -name "*.o" -o -name "*.a" -o -name "*.d" \) -delete
 ./build.linux.sh >/tmp/build.log 2>&1 || { tail -25 /tmp/build.log; exit 1; }
 
 Xvfb :99 -screen 0 1400x1100x24 >/dev/null 2>&1 &

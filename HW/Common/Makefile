@@ -27,7 +27,7 @@ PNG=../../LIBPNG
 
 OPTG=-O +Olibcalls
 CC=c89 -D_HPUX_SOURCE
-CFLAGS=$(OPTG) -I/usr/include/X11R5 -I$(INC) $(JPEGDEF) -I$(PNG)
+CFLAGS=$(OPTG) -I/usr/include/X11R5 -I$(INC) $(JPEGDEF) -I$(PNG) -MMD -MP
 
 all:	../$(OBJ)Common.o ../$(OBJ)Stubs.o
 
@@ -81,3 +81,7 @@ $(OBJ)spline.o:		spline.c $(HDRS)
 
 $(OBJ)texfont.o:	texfont.c $(HDRS)
 	$(CC) $(CFLAGS) texfont.c -c -o $@
+
+# Rebuild objects when a header they include changes: -MMD in CFLAGS
+# writes these .d files, and -MP lets a header be deleted.
+-include $(wildcard $(OBJ)*.d)

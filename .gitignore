@@ -3,6 +3,7 @@
 # Build output
 *.o
 *.a
+*.d
 *.obj
 *.lib
 *.exe

@@ -45,7 +45,8 @@ set -e
 # Host build artifacts must never leak into the Linux tree.
 rsync -a --delete --exclude ".git" --exclude "*.o" --exclude "*.a" \
     --exclude "build" --exclude "DRIVE/drive" --exclude "DRIVE/drive_server" \
-    --exclude "JPEG/Makefile" --exclude "JPEG/jconfig.h" /srcro/ /src/
+    --exclude "JPEG/Makefile" --exclude "JPEG/jconfig.h" --exclude "*.d" \
+    /srcro/ /src/
 cd /src
 export PKG_CONFIG_PATH=/usr/local/lib/pkgconfig
 export GLFW_LIB="/usr/local/lib/libglfw3.a $(pkg-config --static --libs-only-l glfw3 | sed s/-lglfw3//)"

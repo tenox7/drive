@@ -9,7 +9,7 @@ OBJS=$(OBJ)gl_graph.o $(OBJ)gl_visual.o $(OBJ)glfw_visual.o \
 
 OPTG=-O
 CC=c89
-CFLAGS=$(OPTG) -I/usr/include/X11 -I/opt/graphics/OpenGL/include -I$(INC)
+CFLAGS=$(OPTG) -I/usr/include/X11 -I/opt/graphics/OpenGL/include -I$(INC) -MMD -MP
 
 all:	../$(OBJ)GL.o
 
@@ -42,3 +42,7 @@ $(OBJ)glues_mipmap.o:	glues_mipmap.c $(HDRS)
 
 $(OBJ)glues_project.o:	glues_project.c $(HDRS)
 	$(CC) $(CFLAGS) glues_project.c -c -o $@
+
+# Rebuild objects when a header they include changes: -MMD in CFLAGS
+# writes these .d files, and -MP lets a header be deleted.
+-include $(wildcard $(OBJ)*.d)

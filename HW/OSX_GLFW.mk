@@ -42,7 +42,7 @@ debug:
 	make -f OSX_GLFW.mk "OBJ=$(OBJD)" libhwnull.a libhwgl.a libhwut.a
 
 clean:
-	rm -f */Objs/*.o */Objs_d/*.o Objs/*.o Objs_d/*.o *.a
+	rm -f */Objs/*.o */Objs_d/*.o Objs/*.o Objs_d/*.o *.a */Objs/*.d */Objs_d/*.d
 
 libhwgl.a: $(OBJ)Common.o $(OBJ)Objects.o $(OBJ)Gui.o $(OBJ)GL.o $(OBJ)Null.o
 	rm -f $@

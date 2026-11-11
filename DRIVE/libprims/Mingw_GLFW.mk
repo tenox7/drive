@@ -19,13 +19,17 @@ LIBS=../libprims.a
 OPTG=-g
 LEGACY=-fcommon -std=gnu89 -Wno-implicit-int -Wno-implicit-function-declaration -Wno-return-type -Wno-int-conversion -Wno-incompatible-pointer-types
 CC=gcc
-CFLAGS=$(OPTG) -DGLFW -DMINGW -I../libnum -I../include $(LEGACY)
+CFLAGS=$(OPTG) -DGLFW -DMINGW -I../libnum -I../include $(LEGACY) -MMD -MP
 
 all:	$(LIBS)
 
 clean:
-	rm -f *.o $(LIBS)
+	rm -f *.o *.d $(LIBS)
 
 ../libprims.a:     $(OBJS)
 	rm -f $@
 	ar rv $@ $(OBJS)
+
+# Rebuild objects when a header they include changes: -MMD in CFLAGS
+# writes these .d files, and -MP lets a header be deleted.
+-include $(wildcard *.d)
