@@ -76,7 +76,8 @@ int main(int argc, char **argv)
     parseArgs(argc, argv);
 
     if (!hwInit(argc, argv)) exit(1);
-    hw_disp = hwDefaultDisplay->create( hwDefaultDisplay, NULL, NULL );
+    hw_disp = hwNullDisplay->create( hwNullDisplay, NULL, NULL );
+    hw_disp->makeCurrent(hw_disp, NULL);
 
     /* Read in the scenes */
     for (i = 0; i < inCount; i++) {

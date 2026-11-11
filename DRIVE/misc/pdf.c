@@ -190,16 +190,18 @@ int pdfFinish(void *pPdf)
     for (i = 0; i < pdf->numPages; i++) {
         (void) fprintf(pdf->output, " %d 0 R\n", pdf->pages[i]);
     }
-    pdf->objOffsets[OBJ_PAGE_KIDS] = putLines(pdf, objPageKidsEpilog);
+    // Not an offset: the kids object starts at the prolog, above
+    (void) putLines(pdf, objPageKidsEpilog);
 
     // Here is the xref.  We cleverly kept track of the
     // byte offset of every object, so we can print them
-    // out here
+    // out here.  Each entry is exactly 20 bytes, so the
+    // end of line takes two: a space and the newline.
     xrefOffset = ftell(pdf->output);
     (void) fprintf(pdf->output, "xref\n");
-    (void) fprintf(pdf->output, "0 %d\n0000000000 65535 f\n", pdf->objNum);
+    (void) fprintf(pdf->output, "0 %d\n0000000000 65535 f \n", pdf->objNum);
     for (i = 1; i < pdf->objNum; i++) {
-        (void) fprintf(pdf->output, "%010d 00000 n\n", pdf->objOffsets[i]);
+        (void) fprintf(pdf->output, "%010ld 00000 n \n", pdf->objOffsets[i]);
     }
 
     // Put the final epilog, which has the # of objects and
