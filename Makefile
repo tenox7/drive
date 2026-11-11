@@ -4,7 +4,7 @@
 -include .env
 
 APP_NAME = DRIVE
-VERSION  = 1.1
+VERSION  = 1.2
 BUILD    = build
 APP      = $(BUILD)/$(APP_NAME).app
 DMG      = $(BUILD)/$(APP_NAME).dmg
