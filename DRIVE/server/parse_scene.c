@@ -569,6 +569,7 @@ static int parse_input(
 	int	header_strlen;
 	int	type;
 	void	*addr;
+	int	size;		/* of the buffer at addr, for strings */
     } FIELD;
     static OBJECT_SPECS myspecs;
     static COURSE mycourse;
@@ -578,14 +579,16 @@ static int parse_input(
 	{ "Scene Type:",	0,	FIELD_SCENETYPE,NULL		},
 
 	/*** Objects and constructs ***/
-	{ "Construct:",		0,	FIELD_CONSTRUCT,objname		},
-	{ "Object:",		0,	FIELD_OBJECT,	objname		},
+	{ "Construct:",		0,	FIELD_CONSTRUCT,objname,
+		sizeof(objname)			},
+	{ "Object:",		0,	FIELD_OBJECT,	objname,
+		sizeof(objname)			},
 
 	/*** Object/construct attributes ***/
-	{ "Type:",		0,	FIELD_STRING,	
-		(void *) myspecs.subtype	},
-	{ "Label:",		0,	FIELD_STRING,	
-		(void *) myspecs.label		},
+	{ "Type:",		0,	FIELD_STRING,
+		(void *) myspecs.subtype,	sizeof(myspecs.subtype)	},
+	{ "Label:",		0,	FIELD_STRING,
+		(void *) myspecs.label,		sizeof(myspecs.label)	},
 	{ "Matrix:",		0,	FIELD_MATRIX,	
 		(void *) myspecs.mat		},
 	{ "Xrot:",		0,	FIELD_FLOAT,	
@@ -636,7 +639,7 @@ static int parse_input(
 
 	/*** Racecourse related attributes ***/
 	{ "Racecourse:",	0,	FIELD_STRING,
-	    mycourse.coursename },
+	    mycourse.coursename,	sizeof(mycourse.coursename) },
 	{ "Practice Seconds:",	0,	FIELD_INT,
 	    &mycourse.practice_seconds },
 	{ "Pre-Race Seconds:",	0,	FIELD_INT,
@@ -1007,6 +1010,13 @@ static int parse_input(
 				|| (*cptr2 == ' ')) {
 			    *cptr2 = '\0';
 			    --cptr2;
+			}
+			/* Too long for its buffer: keep what fits. */
+			if ((field[i].size > 0)
+				&& (strlen(cptr) >= (size_t) field[i].size)) {
+			    fprintf(stderr,"%s cut to %d characters: %s\n",
+				field[i].header,field[i].size - 1,cptr);
+			    cptr[field[i].size - 1] = '\0';
 			}
 			strcpy((char *) field[i].addr,cptr);
 			break;

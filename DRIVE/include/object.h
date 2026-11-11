@@ -281,7 +281,7 @@ typedef struct object_struct {
     float color[3];			/* from scene file */
     float radius;			/* from scene file */
     float angle;			/* from scene file, in radians */
-    char  subtype[NAME_STRLEN];		/* from scene file */
+    char  subtype[LABEL_STRLEN];	/* from scene file */
     char  label[LABEL_STRLEN];		/* from scene file */
     float spacing;			/* from scene file */
     int count;				/* from scene file */

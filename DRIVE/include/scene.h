@@ -166,7 +166,10 @@ extern PLAYER *player_head;
 
 
 typedef struct {
-    char  subtype[NAME_STRLEN];
+    /* Not NAME_STRLEN: a teleporter's "Type:" holds its whole spec,
+     * up to 94 characters in the scenes we ship.
+     */
+    char  subtype[LABEL_STRLEN];
     char  label[LABEL_STRLEN];
     float xrot,yrot,zrot;
     float size[3];
