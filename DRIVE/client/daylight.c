@@ -982,6 +982,33 @@ void daylight_sun(void)
 
 
 /*****************************************************************
+ * daylight_map_light
+ *
+ * 	Light the live map as at midday whatever the time, so it can be
+ * 	read at night.  Like daylight_sun() it has to follow the map's
+ * 	camera.  The next frame's daylight_update() puts the real ambient
+ * 	light back.
+ */
+void daylight_map_light(void)
+{
+    static float sunDir[3] = {-SUN_DIRECTION_X,
+				-SUN_DIRECTION_Y,
+				-SUN_DIRECTION_Z};
+    static float sunColor[3] = {DAYLIGHT_SUN_DAY,
+				DAYLIGHT_SUN_DAY,
+				DAYLIGHT_SUN_DAY};
+    static float ambientColor[3] = {DAYLIGHT_AMBIENT_DAY,
+				DAYLIGHT_AMBIENT_DAY,
+				DAYLIGHT_AMBIENT_DAY};
+    extern hwDisplay disp;
+
+    disp->ambientLight( disp, 1.0, ambientColor );
+    disp->directionalLight( disp, sunColor, sunDir );
+    disp->enableLighting( disp, 1 );
+}
+
+
+/*****************************************************************
  * daylight_update
  * 
  * 	Update background color and depth cue based on time of day

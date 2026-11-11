@@ -199,6 +199,8 @@ extern int add_scene_to_list(
 extern SCENE *check_scenes(
     DRIVE_OBJECT *obj,
     float xvehicle, float zvehicle);
+extern SCENE *ready_scene(
+    int xscene, int zscene);
 extern void scene_update(
     float interval);
 extern void create_scene_mongo_dl(

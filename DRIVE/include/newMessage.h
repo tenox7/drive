@@ -65,7 +65,14 @@ typedef enum {
     SRV_FRAME_STATIC_SEG,
     SRV_FRAME_RADAR,	
     SRV_FRAME_GLOBAL_NAMESET,
-    SRV_DIE
+    SRV_DIE,
+
+    /* For the live map.  Last, so no older message changes its number.
+     * A server from before the map ignores CLI_MAP_RANGE, and a server
+     * only sends SRV_MAP_SCENE to a client that sent it.
+     */
+    CLI_MAP_RANGE,	/* How far around the car the map shows */
+    SRV_MAP_SCENE	/* A scene's static segment, for the map only */
 } MessageType;
 
 /* Big bad KILL message to server */
@@ -311,6 +318,30 @@ struct SrvFrameStaticSeg {
 	MsgLength;
     SP_I32
 	segment;
+};
+
+#define CLI_MAP_RANGE_SIZE	(4)
+struct CliMapRange {
+    SP_U32
+	MsgType,
+	MsgLength;
+    SP_FLOAT
+	range;		/* Feet from the car; 0 when the map is off */
+};
+
+/* Sent once per scene and client, outside the 3D view's per-frame list:
+ * which static segment is the scene at xscene, zscene.  The segment may
+ * be one the 3D view was sent already, or one only the map will draw.
+ */
+#define SRV_MAP_SCENE_SIZE	(12)
+struct SrvMapScene {
+    SP_U32
+	MsgType,
+	MsgLength;
+    SP_I32
+	segment,
+	xscene,
+	zscene;
 };
 
 #define TYP_RADAR_SIZE		128

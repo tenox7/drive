@@ -130,6 +130,7 @@ int createHwSegmentFromObj( hwObject *objList, int objListSize )
     /* Haven't sent it to anybody */
     for( i = 0; i < (MAX_FDS/32); i++ ) {
 	newObj->sentList[i] = 0;
+	newObj->mapSentList[i] = 0;
     }
 
     newObj->msg = openGfxBuff( newObj->segnum );
@@ -167,6 +168,7 @@ int createHwSegmentList( int nSegs, int *segs, float (*mats)[4][4] )
     /* Haven't sent it to anybody */
     for( i = 0; i < (MAX_FDS/32); i++ ) {
 	newObj->sentList[i] = 0;
+	newObj->mapSentList[i] = 0;
     }
 
     hwSegCounter++;
@@ -304,6 +306,7 @@ void clearSegmentSent( int sock )
 		printf( "Clearing sock %d from seg %d\n", sock, curr->segnum );
 	    }
 	    curr->sentList[wrd] &= ~bit;
+	    curr->mapSentList[wrd] &= ~bit;
 	}
     }
 }
@@ -359,8 +362,68 @@ void transmit_segment(
 }
 
 /*****************************************************************
+ * segment_sent
+ *
+ *	Has transmit_segment() already sent segno to this connection?
+ */
+int segment_sent(
+    connection_type *con,
+    int segno)
+{
+    struct HwObjCache
+	*curr;
+    int
+	idx;
+
+    curr = findHwSegment( segno );
+    if( !curr ) return 0;
+
+    idx = con->socket->index;
+    return (curr->sentList[idx / 32] & (1 << (idx % 32))) != 0;
+}
+
+/*****************************************************************
+ * segment_mapped, mark_segment_mapped
+ *
+ *	Has this connection's live map been told where static segment
+ *	segno is?  Kept apart from segment_sent(), as the 3D view may
+ *	have sent the segment itself already.
+ */
+int segment_mapped(
+    connection_type *con,
+    int segno)
+{
+    struct HwObjCache
+	*curr;
+    int
+	idx;
+
+    curr = findHwSegment( segno );
+    if( !curr ) return 1;		/* Nothing there to tell */
+
+    idx = con->socket->index;
+    return (curr->mapSentList[idx / 32] & (1 << (idx % 32))) != 0;
+}
+
+void mark_segment_mapped(
+    connection_type *con,
+    int segno)
+{
+    struct HwObjCache
+	*curr;
+    int
+	idx;
+
+    curr = findHwSegment( segno );
+    if( !curr ) return;
+
+    idx = con->socket->index;
+    curr->mapSentList[idx / 32] |= 1 << (idx % 32);
+}
+
+/*****************************************************************
  * Obsolete functions
- * 
+ *
  */
 void transmit_buffer(char *write_buf , int send_size)
 {

@@ -260,7 +260,34 @@ extern void dashEndOverlay(
     void);
 extern void dashResize(
     int w, int h);
+extern void dashViewArea(
+    int *viewW, int *viewH, int *winH, float *scale);
 extern void toggleHelpPanel(
+    void);
+
+
+/*** From hwmap.c (GLFW builds) ***/
+extern void mapFrameScene(
+    int segment);
+extern void mapServerScene(
+    int segment, int x, int z);
+extern void mapSetUpdate(
+    float color[3], unsigned int invis);
+extern void mapAddObject(
+    float xform[4][4], int segment, int connection);
+extern void mapEndFrame(
+    void);
+extern void mapDraw3D(
+    void);
+extern void mapDrawOverlay(
+    void);
+extern void mapToggle(
+    void);
+extern void mapZoomIn(
+    void);
+extern void mapZoomOut(
+    void);
+extern void mapToggleHeadingUp(
     void);
 
 
@@ -358,6 +385,8 @@ extern void redraw_spinning_vehicle(
     boolean_type draw_half_invisible);
 extern void resize_sb_window(
     int width, int height);
+extern void restore_background_color(
+    void);
 
 
 /*** From drive_msg.c ***/

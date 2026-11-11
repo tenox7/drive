@@ -227,6 +227,15 @@ extern void transmit_segment(
     int fildes,
     connection_type *con,
     int segno);
+extern int segment_sent(
+    connection_type *con,
+    int segno);
+extern int segment_mapped(
+    connection_type *con,
+    int segno);
+extern void mark_segment_mapped(
+    connection_type *con,
+    int segno);
 
 
 /*** From query.c ***/

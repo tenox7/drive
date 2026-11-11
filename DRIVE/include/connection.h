@@ -48,6 +48,15 @@ struct connection
 
     connection_type *prev;
     connection_type *next;
+
+    /* The client's live map: how far around the car it shows (0 if it
+     * has none), and the last walk that sent it every scene in range.
+     * Last, so the fields above stay where object files built before
+     * it expect them.
+     */
+    float map_range;
+    float map_walked;		/* That walk's range; 0 until one finishes */
+    float map_walk_x, map_walk_z; /* Where the car was for it */
 };
 
 /* Connection modes. */

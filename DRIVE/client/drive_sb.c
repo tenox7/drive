@@ -189,6 +189,32 @@ static void draw_sight(
 }
 
 
+/* The colour the next frame is cleared to, as check_background_color()
+ * last set it.  The map clears its own square to another colour, then
+ * puts this back with restore_background_color().
+ */
+static float clear_color[3];
+
+static void set_clear_color(
+    float color[3])
+{
+    extern hwDisplay disp;
+
+    clear_color[0] = color[0];
+    clear_color[1] = color[1];
+    clear_color[2] = color[2];
+    disp->backgroundColor( disp, clear_color );
+}
+
+void restore_background_color(
+    void)
+{
+    extern hwDisplay disp;
+
+    disp->backgroundColor( disp, clear_color );
+}
+
+
 /*****************************************************************
  * check_background_color
  *	See if we need to change the background color (are we in space yet?)
@@ -218,7 +244,7 @@ void check_background_color(
 	    daylight_update(img_fildes, &cstate.daylight, TRUE);
 	    last_color = 0;
 	    disp->doFog( disp, driveFogAmount > 0.0, cstate.daylight.back_clr );
-	    disp->backgroundColor( disp, cstate.daylight.back_clr );
+	    set_clear_color( cstate.daylight.back_clr );
 	}
     }
     else if( radar.ypos < 1500.0 )
@@ -229,7 +255,7 @@ void check_background_color(
 	color[2] = cstate.daylight.back_clr[2]*num;
 	if( 1/*last_color != 1*/)  {
 	    disp->doFog( disp, driveFogAmount > 0.0, color );
-	    disp->backgroundColor( disp, cstate.daylight.back_clr );
+	    set_clear_color( cstate.daylight.back_clr );
 	}
 	last_color = 1;
     }
@@ -241,7 +267,7 @@ void check_background_color(
 	    color[1] = 0.0;
 	    color[2] = 0.0;
 	    disp->doFog( disp, HW_FALSE, color );
-	    disp->backgroundColor( disp, color );
+	    set_clear_color( color );
 	}
     }
     if( last_color > 0 ) {
@@ -328,6 +354,8 @@ void client_update(
      * ortho covers it; put the 3D viewport back once the flush is done.
      */
     if (cstate.car_selected) {
+	/* The live map draws the world again from above, in its corner. */
+	mapDraw3D();
 	drawDashboard();
 	disp->update( disp, upd );
 	dashEndOverlay();

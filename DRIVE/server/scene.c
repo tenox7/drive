@@ -300,6 +300,20 @@ static void check_this_scene(
 }
 
 
+/* The scene at xscene, zscene, made ready the way check_scenes() makes
+ * the ones around a car: read from its scene file, or made up.  The
+ * live map wants scenes further away than that.
+ */
+SCENE *ready_scene(
+    int xscene, int zscene)
+{
+    SCENE *scene = find_scene(xscene, zscene);
+
+    check_this_scene(&scene, xscene, zscene);
+    return(scene);
+}
+
+
 SCENE *check_scenes(
     DRIVE_OBJECT *obj,
     float xvehicle, float zvehicle)

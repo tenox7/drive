@@ -42,5 +42,6 @@ extern void daylight_update(
     daylight_type *d,
     boolean_type force_update);
 extern void daylight_sun(void);
+extern void daylight_map_light(void);
 
 #endif /* _DAYLIGHT_INCLUDED */

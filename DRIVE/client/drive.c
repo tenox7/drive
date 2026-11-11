@@ -458,6 +458,18 @@ void process_keypress(
         case '?' : case '/' : /* Keyboard help */
             toggleHelpPanel();
             break;
+        case 'm' : case 'M' : /* Live map on / off */
+            mapToggle();
+            break;
+        case ']' : case '}' : /* Map zoom in */
+            mapZoomIn();
+            break;
+        case '[' : case '{' : /* Map zoom out */
+            mapZoomOut();
+            break;
+        case 'n' : case 'N' : /* Map north-up / heading-up */
+            mapToggleHeadingUp();
+            break;
 #endif
 #if defined(WIN32) || defined(MAC)
         case '.' : case '>' :

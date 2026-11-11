@@ -54,6 +54,9 @@ connection_type *con_create(
     newcon->obj = NULL;
     newcon->frame_count = 0;
     newcon->mode = CON_DEFAULT_MODE;
+    newcon->map_range = 0.0;
+    newcon->map_walked = 0.0;
+    newcon->map_walk_x = newcon->map_walk_z = 0.0;
 
     newcon->watch = NULL;
     newcon->next = NULL;

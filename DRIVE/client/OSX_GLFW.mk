@@ -1,5 +1,6 @@
 OBJS=camera.o \
 	hwdash.o \
+	hwmap.o \
 	clook.o \
 	daylight.o \
 	disp_ctrl.o \

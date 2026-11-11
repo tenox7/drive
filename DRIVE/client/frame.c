@@ -62,6 +62,10 @@ void frame_end( struct IPCMsg *Msg)
     cstate.frame_ready = TRUE;
 /* HACK! */
     client_update();
+#ifdef GLFW
+    /* The map has drawn this frame's moving objects; start a new list. */
+    mapEndFrame();
+#endif
 }
 
 
@@ -235,6 +239,11 @@ void frame_matrix( struct IPCMsg *Msg)
 
     PRINT_ROUTINE_NAME( frame_matrix );
 
+#ifdef GLFW
+    /* The map draws every moving object again from above, ours too. */
+    mapAddObject( mmsg->xform, mmsg->segment, mmsg->connection );
+#endif
+
     /* Update display list segment matrix using the matrix sent
      * from the server.
      */
@@ -376,6 +385,10 @@ void frame_static_seg( struct IPCMsg *Msg)
     disp->setInvisibility( disp, ALL_INVISIBILITY_BITS,
 				cstate.global_nameset_bits );
     draw_hw_seg( NULL, staticseg->segment );
+#ifdef GLFW
+    /* The map keeps every scene it is sent, to draw from above. */
+    mapFrameScene( staticseg->segment );
+#endif
 #else
     set_invisibility_filter(img_fildes,1,&all_invis_bits,
 	1,(int *) &(cstate.global_nameset_bits));
@@ -434,6 +447,12 @@ void frame_update( struct IPCMsg *Msg)
 	disp->setInvisibility( disp,
 			all_invis_bits, cstate.global_nameset_bits );
     }
+
+#ifdef GLFW
+    /* The map draws the next object with the same colour and invisibility. */
+    mapSetUpdate( mmsg->color, (mmsg->invis_words > 0)
+			? mmsg->invis[0] : cstate.global_nameset_bits );
+#endif
 }
 
 

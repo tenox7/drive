@@ -178,6 +178,9 @@ static boolean_type server_error(
 static boolean_type server_new_vehicle(
     connection_type *c,
     struct CliReady *Msg);		/* Sends data same as CliReady */
+static boolean_type server_map_range(
+    connection_type *c,
+    struct CliMapRange *Msg);
 
 #if defined(SERVER_EVENTS)
 /* Server event table. */
@@ -1183,6 +1186,10 @@ static boolean_type server_read(
 	    server_new_vehicle(c, (struct CliReady *)Msg);
 	    break;
 
+	case CLI_MAP_RANGE :
+	    server_map_range(c, (struct CliMapRange *)Msg);
+	    break;
+
 	default:
 	    printf("Unknown Message type: %d\n", Msg->MsgType);
 	}
@@ -1281,6 +1288,34 @@ static boolean_type server_lights(
 	if ( c->obj )
 	    c->obj->lights_on = FALSE;
     }
+
+    return FALSE;
+}
+
+
+/* Feet: the live map's widest zoom (16000 ft across) turned any way */
+#define MAP_RANGE_MAX		12000.0
+
+/*****************************************************************
+ * server_map_range
+ *
+ *	The client's live map says how far around the car it shows, so
+ *	connection_update() can send it the scenes out there too.
+ */
+static boolean_type server_map_range(
+    connection_type *c,
+    struct CliMapRange *Msg)
+{
+    float range = 0.0;
+
+    if ( Msg->MsgLength >= CLI_MAP_RANGE_SIZE ) range = Msg->range;
+
+    /* No client can make the server build the whole world.  Written so
+     * that a NaN comes out as 0 too.
+     */
+    if ( !(range > 0.0) ) range = 0.0;
+    if ( range > MAP_RANGE_MAX ) range = MAP_RANGE_MAX;
+    c->map_range = range;
 
     return FALSE;
 }
@@ -1656,6 +1691,115 @@ static void send_dynamic_objects(
 
 
 /*****************************************************************
+ * send_map_scenes
+ *
+ *	The live map shows further than the 3D view, so a client that
+ *	asked with CLI_MAP_RANGE also gets the static segment of every
+ *	scene in that range of the car, and where that scene is: once
+ *	each, nearest first, and not in the 3D view's per-frame list.
+ *	Scenes nobody has been near yet are made ready first, as for a
+ *	car driving up to them.  Only a few each frame, so the map fills
+ *	in from the middle out and the server never stalls on it.
+ */
+#define MAP_WALK_SLACK		250.0	/* feet the car moves between walks */
+#define MAP_READY_PER_UPDATE	1	/* scenes made, for all clients */
+#define MAP_SENDS_PER_FRAME	2	/* scenes sent, to each client */
+
+static void send_map_scenes(
+    connection_type *conn,
+    float car_x, float car_z)
+{
+    static int budget_update = -1, ready_budget;
+    struct SrvMapScene mapMsg;
+    SCENE *scene;
+    float range, dx, dz, x0, z0;
+    int xcar, zcar, rings, ring, i, j, x, z;
+    int sends = MAP_SENDS_PER_FRAME;
+
+    if (conn->map_range <= 0.0) return;
+
+    /* Making a scene holds up every client, so share that out */
+    if (budget_update != updates) {
+	budget_update = updates;
+	ready_budget = MAP_READY_PER_UPDATE;
+    }
+
+    /* Nothing new until the car moves on or the map wants more */
+    dx = car_x - conn->map_walk_x;
+    dz = car_z - conn->map_walk_z;
+    if ((conn->map_walked == conn->map_range)
+	    && (dx*dx + dz*dz < MAP_WALK_SLACK*MAP_WALK_SLACK))
+	return;
+
+    /* Not done until this walk gets to the end */
+    conn->map_walked = 0.0;
+    range = conn->map_range + MAP_WALK_SLACK;
+
+    /* The car's scene, worked out as check_scenes() does */
+    if (car_x > 0.0) xcar = (car_x + (SCENE_SIZE/2.0)) / SCENE_SIZE;
+    else xcar = (car_x - (SCENE_SIZE/2.0)) / SCENE_SIZE;
+    if (car_z > 0.0) zcar = (car_z + (SCENE_SIZE/2.0)) / SCENE_SIZE;
+    else zcar = (car_z - (SCENE_SIZE/2.0)) / SCENE_SIZE;
+    rings = (int)(range / SCENE_SIZE) + 1;
+
+    /* Square rings of scenes around the car's, the nearest ring first */
+    for (ring = 0; ring <= rings; ring++) {
+	for (i = -ring; i <= ring; i++) {
+	    for (j = -ring; j <= ring; j++) {
+		/* Just the ring itself; the inside was done already */
+		if ((i != -ring) && (i != ring) && (j != -ring) && (j != ring))
+		    continue;
+		x = xcar + i;
+		z = zcar + j;
+
+		/* How far the car is from the nearest part of the scene */
+		x0 = x*SCENE_SIZE - SCENE_SIZE/2.0;
+		z0 = z*SCENE_SIZE - SCENE_SIZE/2.0;
+		dx = (car_x < x0) ? x0 - car_x
+		   : (car_x > x0 + SCENE_SIZE) ? car_x - x0 - SCENE_SIZE : 0.0;
+		dz = (car_z < z0) ? z0 - car_z
+		   : (car_z > z0 + SCENE_SIZE) ? car_z - z0 - SCENE_SIZE : 0.0;
+		if (dx*dx + dz*dz > range*range) continue;
+
+		scene = find_scene(x, z);
+		if ((scene == NULL) || (scene->object_head == NULL)) {
+		    if (ready_budget <= 0) return;	/* More next frame */
+		    ready_budget--;
+		    scene = ready_scene(x, z);
+		    if ((scene == NULL) || (scene->object_head == NULL))
+			continue;
+		}
+
+		if (scene->static_seg == INVALID)
+		    create_scene_mongo_dl(scene, img_fildes);
+		if (segment_mapped(conn, scene->static_seg)) continue;
+
+		/* The 3D view may have sent it already; if not, it is big */
+		if (!segment_sent(conn, scene->static_seg)) {
+		    if (sends <= 0) return;		/* More next frame */
+		    sends--;
+		    transmit_segment(-1, conn, scene->static_seg);
+		}
+
+		mark_segment_mapped(conn, scene->static_seg);
+		mapMsg.MsgType = SRV_MAP_SCENE;
+		mapMsg.MsgLength = SRV_MAP_SCENE_SIZE;
+		mapMsg.segment = scene->static_seg;
+		mapMsg.xscene = scene->xscene;
+		mapMsg.zscene = scene->zscene;
+		PutMsg((struct IPCMsg *)&mapMsg, conn->socket->socketnum);
+	    }
+	}
+    }
+
+    /* All of it is there now */
+    conn->map_walked = conn->map_range;
+    conn->map_walk_x = car_x;
+    conn->map_walk_z = car_z;
+}
+
+
+/*****************************************************************
  * connection_update
  * 
  * 	Update one client.
@@ -1945,7 +2089,10 @@ static void connection_update(
 	if ((obj = scene->object_head) != NULL)
 	    send_dynamic_objects(obj, sendconn);
     }
-    
+
+    /* And the scenes further out, if the client has a live map */
+    send_map_scenes(sendconn, car_x, car_z);
+
 #ifdef NEED_TO_DO_RADAR
     /* Copy in the radar message. */
     memcpy( send_ptr, radar_buf, radar_buf_size );

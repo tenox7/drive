@@ -1107,7 +1107,10 @@ static char *msgNames[] = {
     "SRV_FRAME_STATIC_SEG",
     "SRV_FRAME_RADAR",
     "SRV_FRAME_GLOBAL_NAMESET",
-    "SRV_DIE"
+    "SRV_DIE",
+
+    "CLI_MAP_RANGE",
+    "SRV_MAP_SCENE"
 };
 
 boolean_type client_read(
@@ -1199,6 +1202,19 @@ boolean_type client_read(
 	case SRV_SEGLIST :
 	    createHwSegmentFromMsg( Msg );
 	    break;
+
+#ifdef GLFW
+	case SRV_MAP_SCENE :
+	    /* Where a scene is, for the live map.  It may be one too far
+	     * away for the 3D view, which then leaves it out.
+	     */
+	    if( Msg->MsgLength >= SRV_MAP_SCENE_SIZE ) {
+		struct SrvMapScene *m = (struct SrvMapScene *)Msg;
+
+		mapServerScene( m->segment, m->xscene, m->zscene );
+	    }
+	    break;
+#endif
 
 	default:
 	    printf("Unknown Message type: %d\n", Msg->MsgType);

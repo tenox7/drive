@@ -236,6 +236,17 @@ void dashResize(int w, int h)
     HW_MODIFY_1I(guiLayout, hwStrHeight, dashH);
 }
 
+/* The 3D view's size, the whole window's height and the dash's scale, for
+ * the map in hwmap.c.  The view starts at the window's top left corner.
+ */
+void dashViewArea(int *w, int *h, int *winH, float *scale)
+{
+    *w = viewW;
+    *h = viewH;
+    *winH = winFullH;
+    *scale = dashScale;
+}
+
 static void placeDash(void)
 {
     static int placed;
@@ -456,6 +467,9 @@ void drawDashboard(void)
     drawDigital(&blastometer, 700, 10, 1);
     drawAccBrkBar();
 
+    /* Under the help panel and the menus, which may cover it. */
+    mapDrawOverlay();
+
     if (helpVisible) drawHelpPanel();
 
     drawMenus();
@@ -487,6 +501,11 @@ static const char *helpText[] = {
     "  r                  restart at the start line",
     "  u                  upright the vehicle",
     "  p                  freeze / unfreeze",
+    "",
+    "MAP",
+    "  m                  map on / off",
+    "  ] / [              zoom in / out",
+    "  n                  north-up / heading-up",
     "",
     "  ?                  close this help",
     NULL

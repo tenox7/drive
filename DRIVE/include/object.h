@@ -434,6 +434,12 @@ struct HwObjCache {
 	*next;
     struct IPCMsg
 	*msg;
+
+    /* Whose live map has been told where it is.  Last, so the fields
+     * above stay where object files built before it expect them.
+     */
+    int
+	mapSentList[MAX_FDS/32];
 };
 
 extern int createHwSegmentFromObj( hwObject *oList, int nObjs );
