@@ -80,6 +80,22 @@ there, so zoomed out it fills in from the middle over a second or two.
 A server from before the map ignores the request, and then the map
 shows only the scenes near the car.
 
+The whole world can also be drawn into a file, a vector map to print
+or to zoom around in:
+
+    cd DRIVE && ./drive_server -map world.pdf     (or world.svg)
+
+It draws every scene the scene files define as seen from straight
+above, one 2000 ft scene to the inch, with the scene file names, a
+scale bar and a north arrow, writes the file and stops, without
+starting a server or opening a window.  The PDF comes out about 36 by
+29 inches and 5 MB, the SVG about 12 MB.  Scenes no file defines are
+made up at random in each game, so they are left as grey squares.
+drive_server can be run from any folder; in the packages it is
+DRIVE.app/Contents/Resources/drive_server, and
+drive/DRIVE/drive_server.exe or drive/DRIVE/drive_server in the zip
+and the tarball.
+
 The menu bar along the bottom is the original one: Vehicle (back to the
 spinning picker with a clickable list of cars), Config (depth cue: no /
 little / some / more / max fog, and automatic / manual transmission, with

@@ -245,6 +245,12 @@ extern void check_drive_query_socket(
     int skt);
 
 
+/*** From mapexport.c ***/
+extern int mapExport(
+    hwDisplay disp,
+    const char *path);
+
+
 /*** From spline.c ***/
 extern boolean_type barycentrictest(
     float x, float z, float *p0, float *p1, float *p2);

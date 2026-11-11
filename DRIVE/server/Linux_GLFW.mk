@@ -1,4 +1,5 @@
 OBJS=connection.o \
+	mapexport.o \
 	parse_config.o \
 	parse_scene.o \
 	random_scene.o \

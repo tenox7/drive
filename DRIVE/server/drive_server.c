@@ -2823,8 +2823,21 @@ int main(
     double prevtm, currtm;
     hwDisplay hw_disp;
     hwObject texture;
+    char *map_file = NULL;
 
-    check_already_running();
+    /* -map file: draw the whole world into file, a .pdf or .svg, and
+     * stop, without starting a server.  Taken out before scanargs().
+     */
+    for (n = 1; n + 1 < argc; n++) {
+	if (strcmp(argv[n], "-map") == 0) {
+	    map_file = argv[n + 1];
+	    for (; n + 2 <= argc; n++) argv[n] = argv[n + 2];
+	    argc -= 2;
+	    break;
+	}
+    }
+
+    if (!map_file) check_already_running();
     construct_filenames(argv[0]);
 
     init_physics();
@@ -2930,7 +2943,7 @@ int main(
 	exit( -1 );
     }	
     
-    {
+    if (!map_file) {
     IPC_SOCK Sock;
 
     if (!PrepareForIPC()) {
@@ -2974,6 +2987,8 @@ int main(
     /* Construct filename path, Initialize object list, read in scene */
     object_initialization();
     read_scenefiles();
+
+    if (map_file) exit(mapExport(hw_disp, map_file) ? 0 : 1);
 
     /* Set up signal handler and initialize timer. */
 #ifndef WIN32
