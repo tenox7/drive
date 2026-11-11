@@ -46,7 +46,8 @@ define build_app
 	cp DRIVE/drive $(APP)/Contents/MacOS/$(APP_NAME)
 	cp DRIVE/drive_server DRIVE/drive_help DRIVE/drive_blocks \
 	   DRIVE/sound.cnf $(RES)/
-	cp -R DRIVE/pixmaps DRIVE/scenes DRIVE/constructs DRIVE/textures $(RES)/
+	cp -R DRIVE/pixmaps DRIVE/scenes DRIVE/constructs DRIVE/objects \
+	   DRIVE/textures $(RES)/
 	cp $(BUILD)/$(APP_NAME).icns $(RES)/
 	printf '%s\n' \
 	  '<?xml version="1.0" encoding="UTF-8"?>' \
@@ -116,8 +117,8 @@ zip:
 	cp run.bat justdrive.bat $(ZIPDIR)/drive/
 	cp DRIVE/drive.exe DRIVE/drive_server.exe DRIVE/drive_help \
 	   DRIVE/drive_blocks DRIVE/sound.cnf $(ZIPDIR)/drive/DRIVE/
-	cp -R DRIVE/pixmaps DRIVE/scenes DRIVE/constructs DRIVE/textures \
-	   $(ZIPDIR)/drive/DRIVE/
+	cp -R DRIVE/pixmaps DRIVE/scenes DRIVE/constructs DRIVE/objects \
+	   DRIVE/textures $(ZIPDIR)/drive/DRIVE/
 	find $(ZIPDIR) -name .DS_Store -delete
 	(cd $(ZIPDIR); zip -qr ../$(notdir $(ZIP)) drive)
 	rm -rf $(ZIPDIR)
@@ -133,8 +134,8 @@ tar:
 	cp run.sh justdrive.sh $(TGZDIR)/drive/
 	cp DRIVE/drive DRIVE/drive_server DRIVE/drive_help \
 	   DRIVE/drive_blocks DRIVE/sound.cnf $(TGZDIR)/drive/DRIVE/
-	cp -R DRIVE/pixmaps DRIVE/scenes DRIVE/constructs DRIVE/textures \
-	   $(TGZDIR)/drive/DRIVE/
+	cp -R DRIVE/pixmaps DRIVE/scenes DRIVE/constructs DRIVE/objects \
+	   DRIVE/textures $(TGZDIR)/drive/DRIVE/
 	tar czf $(TGZ) -C $(TGZDIR) drive
 	rm -rf $(TGZDIR)
 	@ls -lh $(TGZ)
