@@ -5,11 +5,11 @@
  * straight above, centred on the car.  It is the real scene geometry,
  * drawn a second time through a camera that looks down: the static
  * segment of every scene the server has sent, plus this frame's moving
- * objects.  The map tells the server how far it reaches (CLI_MAP_RANGE),
- * and the server sends the scenes out there too (SRV_MAP_SCENE), beyond
- * the few near enough for the 3D view.  A frame, an arrow for the car,
- * dots for the other cars, a north mark and a scale bar go on top as
- * GUI overlay.
+ * objects, but not the grass, which leaves the map plain there.  The map
+ * tells the server how far it reaches (CLI_MAP_RANGE), and the server
+ * sends the scenes out there too (SRV_MAP_SCENE), beyond the few near
+ * enough for the 3D view.  A frame, an arrow for the car, dots for the
+ * other cars, a north mark and a scale bar go on top as GUI overlay.
  *
  *	m	map on / off
  *	] [	zoom in / out
@@ -56,8 +56,11 @@ static int mapHeadingUp = 0;		/* 0: north (+Z) is up */
 
 #define ROUND(v)	((int)floor((v) + 0.5))
 
-/* Where no scene has been sent yet: the dark of the GUI panels. */
-static float mapBackColor[3] = { 0.10, 0.12, 0.14 };
+/* The ground, and where no scene has been sent yet: an off-white, like
+ * the paper of a map, so that roads, lawns and buildings stand out.  A
+ * scene that comes in late then adds only what stands on the ground.
+ */
+static float mapPaper[3] = { 0.93, 0.92, 0.89 };
 
 /****************************************************************************
  * Scenes.  The client keeps every segment the server sends, so the map can
@@ -295,17 +298,31 @@ static void sendRange(float range)
 }
 
 /****************************************************************************
- * Level of detail.  Zoomed out, most objects (trees, signs, posts) are
- * smaller than a pixel, and drawing thousands of them only slows the game
- * down, so the map leaves out whatever is smaller than that.
+ * What the map leaves out.  The grass: the ground, hills and mounds are
+ * meshes with a random color at each corner, which from up here is only
+ * speckle that hides the roads, so the map's paper shows there instead.
+ * And zoomed out, most objects (trees, signs, posts) are smaller than a
+ * pixel, and drawing thousands of them only slows the game down, so the
+ * map leaves out whatever is smaller than that.
  */
 #define HUGE_SIZE	1e30f		/* Size not known: always draw */
+#define GRASS		-1.0f		/* Never drawn */
 
-/* Each object segment's longest side, in its own units, by segment
- * number; 0 until worked out.
+/* Each object segment's longest side, in its own units, or GRASS, by
+ * segment number; 0 until worked out.
  */
 static float *segSize;
 static int segSizeLen;
+
+/* A mesh with a color at each corner: the ground, a hill or a mound. */
+static int isGrass(hwObject o)
+{
+    void *v;
+
+    return (o->parent == hwMesh)
+	&& (o->inquire(o, hwStrHasRGB, &v) == HW_TYPE_1B)
+	&& *(hwInt32 *)v;
+}
 
 static float objectSize(int segment)
 {
@@ -323,7 +340,7 @@ static float objectSize(int segment)
 	segSize = more;
 	segSizeLen = newLen;
     }
-    if (segSize[segment] > 0.0) return segSize[segment];
+    if (segSize[segment] != 0.0) return segSize[segment];
 
     c = findHwSegment(segment);
     if (!c) return HUGE_SIZE;		/* Not here yet; try again later */
@@ -335,6 +352,10 @@ static float objectSize(int segment)
 	float *b;
 
 	if (!o) continue;
+	if (isGrass(o)) {
+	    size = GRASS;
+	    break;
+	}
 	if (o->inquire(o, hwStrBounds, &v) != HW_MAKE_TYPE(HW_TYPE_FLOAT, 6)) {
 	    size = HUGE_SIZE;
 	    break;
@@ -347,7 +368,7 @@ static float objectSize(int segment)
     }
 
     /* Nothing in it at all draws nothing, so is as good as tiny */
-    segSize[segment] = (size > 0.0) ? size : 1e-6f;
+    segSize[segment] = (size > 0.0 || size == GRASS) ? size : 1e-6f;
     return segSize[segment];
 }
 
@@ -364,7 +385,9 @@ static float matScale2(float m[4][4])
     return most;
 }
 
-/* A scene's static segment, leaving out objects smaller than minSize. */
+/* A scene's static segment, leaving out the grass and objects smaller
+ * than minSize.
+ */
 static void drawScene(int segment, float minSize)
 {
     struct HwObjCache *c = findHwSegment(segment);
@@ -378,6 +401,7 @@ static void drawScene(int segment, float minSize)
     for (i = 0; i < c->objListSize; i++) {
 	float size = objectSize(c->segList[i]);
 
+	if (size == GRASS) continue;
 	if ((size < HUGE_SIZE)
 		&& (size*size * matScale2(c->matList[i]) < minSize*minSize))
 	    continue;
@@ -414,7 +438,7 @@ void mapDraw3D(void)
      */
     disp->viewport(disp, mapX, glY, mapSide, mapSide);
     disp->scissor(disp, mapX, glY, mapSide, mapSide);
-    disp->backgroundColor(disp, mapBackColor);
+    disp->backgroundColor(disp, mapPaper);
     disp->update(disp, HW_UPDATE_CLEAR | HW_UPDATE_MATRIX);
     restore_background_color();
 
@@ -439,7 +463,7 @@ void mapDraw3D(void)
     disp->setCamera(disp, &cam);
 
     /* No haze from up here, and daylight even at night */
-    disp->doFog(disp, HW_FALSE, mapBackColor);
+    disp->doFog(disp, HW_FALSE, mapPaper);
     daylight_map_light();
 
     /* Scenes near enough to show.  The map turns, so allow for its

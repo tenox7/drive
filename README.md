@@ -71,14 +71,15 @@ Steer with the mouse (up accelerates, down brakes); "r" respawns, "p"
 freezes the game for screenshots and "?" shows the keyboard help.
 
 The live map in the top right corner shows the world from straight
-above, centred on the car, with the other cars as coloured dots: "m"
-hides or shows it, "]" and "[" zoom in and out (250 to 16000 feet
-across), and "n" switches between north-up and heading-up.  It asks
-the server for every scene out to its edges, and the server makes up
-the ones nobody has driven to yet, as it would for a car arriving
-there, so zoomed out it fills in from the middle over a second or two.
-A server from before the map ignores the request, and then the map
-shows only the scenes near the car.
+above, centred on the car, like a paper map: the grass is left plain
+off-white, so the roads, ponds and buildings stand out, and the other
+cars are coloured dots.  "m" hides or shows it, "]" and "[" zoom in
+and out (250 to 16000 feet across), and "n" switches between north-up
+and heading-up.  It asks the server for every scene out to its edges,
+and the server makes up the ones nobody has driven to yet, as it would
+for a car arriving there, so zoomed out the roads fill in from the
+middle over a second or two.  A server from before the map ignores the
+request, and then the map shows only the scenes near the car.
 
 The whole world can also be drawn into a file, a vector map to print
 or to zoom around in:
