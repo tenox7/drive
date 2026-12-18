@@ -31,5 +31,8 @@ fi
 
 echo "Practice mode, no time limit.  Driving a $VEHICLE."
 echo "Mouse inside the window: up = throttle, down = brake.  'r' respawns."
-DRIVE_LOCAL_SERVER=1 DRIVE_PRACTICE_MODE=1 \
-DRIVE_AUTOSTART_MODE=1 DRIVE_VEHICLE="$VEHICLE" exec ./drive$EXE localhost
+# Exported first: HP-UX's sh does not pass "VAR=x exec cmd" on to cmd.
+DRIVE_LOCAL_SERVER=1 DRIVE_PRACTICE_MODE=1 DRIVE_AUTOSTART_MODE=1
+DRIVE_VEHICLE=$VEHICLE
+export DRIVE_LOCAL_SERVER DRIVE_PRACTICE_MODE DRIVE_AUTOSTART_MODE DRIVE_VEHICLE
+exec ./drive$EXE localhost
