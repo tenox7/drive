@@ -15,6 +15,12 @@ cd "$(dirname "$0")/DRIVE"
 case "$(uname)" in
 Darwin)       BUILD=../build.macos.sh ;;
 MINGW*|MSYS*) BUILD=../build.windows.sh; EXE=.exe ;;
+HP-UX)        BUILD=../build.hpux.sh
+    # That builds out of the tree, into build/hpux/drive: run that copy.
+    if [ -x $BUILD ]; then
+        [ -x ../build/hpux/drive/DRIVE/drive ] || $BUILD
+        cd ../build/hpux/drive/DRIVE
+    fi ;;
 *)            BUILD=../build.linux.sh ;;
 esac
 

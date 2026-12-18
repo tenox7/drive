@@ -18,6 +18,7 @@
 
 #if defined(MAC) || defined(WIN32)
 
+#include <time.h>
 #include "global.h"
 #include "drive.h"
 #include "filenames.h"
@@ -593,9 +594,29 @@ void open_server_interface(
     state_clock_tick();
 }
 
+/* The same as the X version below.  This was an empty stub that returned
+ * whatever was in the return register: the client then gave localtime()
+ * a time it could not convert, and HP-UX's NULL crashed daylight_update().
+ */
 time_t time_value_to_secs(
     time_value vt)
 {
+    time_t t;
+    struct tm *lt;
+    float current_time,delta;
+
+    t = time(NULL);
+    lt = localtime(&t);
+    if (lt == NULL)
+	return t;
+    current_time =
+	  (float) lt->tm_hour
+	+ (float) lt->tm_min / 60.0
+	+ (float) lt->tm_sec / 3600.0;
+    delta = vt - current_time;
+    if (delta < 0.0) delta += 24;
+
+    return t + (time_t) (delta*3600.0 + 0.5);
 }
 
 #else

@@ -192,9 +192,13 @@ void hwGlActiveTexture( hwInt32 tex )
     case HWGL_TEXTURE6 :
     case HWGL_TEXTURE7 :
         ppi->activeTexture = tex;
+#ifndef HWGL_FIXED_FUNCTION
         // Note: we have to pass through the glActiveTexture here since
         // OpenGL implements other things based on this
         glActiveTexture( tex );
+#endif
+        // Fixed function: OpenGL 1.1 has one texture unit and no
+        // glActiveTexture; unit 0 is the only one used (maxTexNum)
         break;
     default :
         INVALID_ENUM_RETURN;
@@ -987,9 +991,16 @@ void hwGlInitProgState( hwProgInfo *ppi )
         ppi->progHash[i] = NULL;
     }
 
+#ifdef HWGL_FIXED_FUNCTION
+    memset(ppi->glEnables, 0, sizeof(ppi->glEnables));
+    ppi->glReady = 0;
+#else
     (void)__hwGlInitProgSource(&ppi->vtxProg);
     (void)__hwGlInitProgSource(&ppi->fragProg);
+#endif
 }
+
+#ifndef HWGL_FIXED_FUNCTION /* [ shader programs and their uniforms */
 
 static void fltUniform(hwInt32 prog, const char name[],
                        int n, const hwFloat v[])
@@ -1134,6 +1145,8 @@ static void diagnoseProgram(hwInt32 program)
     free(buff);
 }
 
+#endif /* ] HWGL_FIXED_FUNCTION */
+
 /* Make canonical / "cooked" enables */
 void __hwGlCookEnables(hwProgInfo *ppi)
 {
@@ -1235,6 +1248,11 @@ void __hwGlCookEnables(hwProgInfo *ppi)
         DO_DISABLE_BITS(cooked, ENA_COLOR_SUM);
     }
 }
+
+#define CHK(a)          IS_COOKED(ENA_##a)
+#define CHK_I(a, i)     IS_COOKED(ENA_##a + i)
+
+#ifndef HWGL_FIXED_FUNCTION /* [ shader programs and their uniforms */
 
 /* This function assumes the enables have been cooked */
 hwInt32 __hwGlHashEnables(hwProgInfo *ppi)
@@ -1361,9 +1379,6 @@ hwProgHash __hwGlCreateProgram(hwProgInfo *ppi)
     return __hwGlSaveProg(ppi, vtxShader, fragShader, program);
 }
 
-#define CHK(a)          IS_COOKED(ENA_##a)
-#define CHK_I(a, i)     IS_COOKED(ENA_##a + i)
-
 void hwGlBeginRendering( void )
 {
     USE_PROG_INFO;
@@ -1473,6 +1488,161 @@ void hwGlBeginRendering( void )
     ppi->constDirty = 0;
 }
 
+#else /* ] [ HWGL_FIXED_FUNCTION: the GL's own lights, fog and matrices */
+
+/* For OpenGL 1.1, which has no shaders (HP-UX).  Everything above still
+ * keeps the state; this hands it to the GL just before each draw.  Where
+ * the shaders and the GL spec part, this follows the shaders, so the
+ * picture matches the shader build: ambient and diffuse always come from
+ * the vertex or current color, every normal is normalized, and the spot
+ * and attenuation parameters are not used (hwGlLightfv never kept them).
+ */
+
+static const GLenum ffpLights[MAX_LIGHTS] = {
+    GL_LIGHT0, GL_LIGHT1, GL_LIGHT2, GL_LIGHT3,
+    GL_LIGHT4, GL_LIGHT5, GL_LIGHT6, GL_LIGHT7
+};
+
+/* Switch a GL capability to the wanted state, if the GL has another */
+static void ffpSet(hwProgInfo *ppi, int ena, GLenum cap, int on, int force)
+{
+    int was = IS_ENABLED_BITS(ppi->glEnables, ena) ? 1 : 0;
+
+    on = on ? 1 : 0;
+    if (!force && (on == was)) return;
+
+    if (on) {
+        glEnable(cap);
+        DO_ENABLE_BITS(ppi->glEnables, ena);
+    }
+    else {
+        glDisable(cap);
+        DO_DISABLE_BITS(ppi->glEnables, ena);
+    }
+}
+
+void hwGlBeginRendering( void )
+{
+    USE_PROG_INFO;
+    int i, on, force;
+    hwInt32 mode;
+    hwLightInfo *li;
+    hwMaterialInfo *mi;
+    hwFogInfo *fi;
+    hwFloat v[4];
+
+    VALIDATE_PROG_INFO();
+
+    force = 0;
+    if (!ppi->glReady) {
+        glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
+        glEnable(GL_COLOR_MATERIAL);
+        glEnable(GL_NORMALIZE);
+        glTexGeni(GL_S, GL_TEXTURE_GEN_MODE, GL_SPHERE_MAP);
+        glTexGeni(GL_T, GL_TEXTURE_GEN_MODE, GL_SPHERE_MAP);
+        glMatrixMode(GL_MODELVIEW);
+        ppi->glReady = 1;
+        ppi->progDirty = 1;
+        ppi->constDirty = ALL_DIRTY_BITS;
+        force = 1;
+    }
+
+    if (ppi->progDirty) {
+        __hwGlCookEnables(ppi);
+
+        ffpSet(ppi, ENA_LIGHTING, GL_LIGHTING, CHK(LIGHTING), force);
+        for (i = 0; i < MAX_LIGHTS; i++) {
+            ffpSet(ppi, ENA_LIGHT0+i, ffpLights[i], CHK_I(LIGHT0,i), force);
+        }
+
+        ffpSet(ppi, ENA_FOG, GL_FOG, CHK(FOG), force);
+        mode = IS_ENABLED(ENA_FOG_LINEAR) ? GL_LINEAR
+             : IS_ENABLED(ENA_FOG_EXP2)   ? GL_EXP2
+             :                              GL_EXP;
+        if (force || (mode != ppi->glFogMode)) {
+            glFogi(GL_FOG_MODE, mode);
+            ppi->glFogMode = mode;
+        }
+
+        /* One texture unit, and only plain (modulated) textures */
+        on = CHK(TEX0) && !CHK(TEX0_NORMAL) && !CHK(TEX0_RELIEF)
+                       && !CHK(TEX0_GLOSS);
+        ffpSet(ppi, ENA_TEX0, GL_TEXTURE_2D, on, force);
+        on = on && IS_ENABLED(ENA_TEXGEN0_REFLECT);
+        if (force || !on != !IS_ENABLED_BITS(ppi->glEnables,
+                                             ENA_TEXGEN0_REFLECT))
+        {
+            ffpSet(ppi, ENA_TEXGEN0_REFLECT, GL_TEXTURE_GEN_S, on, 1);
+            ffpSet(ppi, ENA_TEXGEN0_REFLECT, GL_TEXTURE_GEN_T, on, 1);
+        }
+
+        ppi->progDirty = 0;
+    }
+
+    if (!ppi->constDirty) return;
+
+    if (ppi->constDirty & ANY_LIGHT_DIRTY) {
+        /* The positions are in eye coordinates already */
+        glLoadIdentity();
+        for (i = 0; i < MAX_LIGHTS; i++) {
+            if (!IS_DIRTY(DIRTY_LIGHT0 + i)) continue;
+
+            li = ppi->lights + i;
+            VCOPY4(v, li->pos);
+            v[3] = IS_ENABLED(ENA_LIGHT0_POS+i) ? 1.f : 0.f;
+            glLightfv(ffpLights[i], GL_POSITION, v);
+            glLightfv(ffpLights[i], GL_AMBIENT,  li->ambient);
+            glLightfv(ffpLights[i], GL_DIFFUSE,  li->diffuse);
+            glLightfv(ffpLights[i], GL_SPECULAR, li->specular);
+        }
+        DO_DIRTY(DIRTY_MODELVIEW);
+    }
+
+    if (IS_DIRTY(DIRTY_FOG)) {
+        fi = &ppi->fog;
+        VCOPY4(v, fi->color);
+        v[3] = 1.f;
+        glFogfv(GL_FOG_COLOR, v);
+        glFogf(GL_FOG_START, fi->fogStart);
+        glFogf(GL_FOG_END, fi->fogEnd);
+        glFogf(GL_FOG_DENSITY, fi->density);
+    }
+
+    if (IS_DIRTY(DIRTY_MATERIAL)) {
+        mi = &ppi->material;
+        glMaterialfv(GL_FRONT_AND_BACK, GL_SPECULAR, mi->specular);
+        glMaterialfv(GL_FRONT_AND_BACK, GL_EMISSION, mi->emission);
+        v[0] = mi->specExp;
+        if (v[0] < 0.f)   v[0] = 0.f;
+        if (v[0] > 128.f) v[0] = 128.f;
+        glMaterialf(GL_FRONT_AND_BACK, GL_SHININESS, v[0]);
+    }
+
+    if (IS_DIRTY(DIRTY_LIGHT_MODEL)) {
+        glLightModelfv(GL_LIGHT_MODEL_AMBIENT, ppi->globalAmbient);
+    }
+
+    if (IS_DIRTY(DIRTY_PROJECTION)) {
+        glMatrixMode(GL_PROJECTION);
+        glLoadMatrixf(ppi->prMat);
+        glMatrixMode(GL_MODELVIEW);
+    }
+
+    if (IS_DIRTY(DIRTY_MODELVIEW)) {
+        glLoadMatrixf(ppi->mvMat);
+    }
+
+    if (IS_DIRTY(DIRTY_COLOR) && !IS_ENABLED(ENA_VERTEX_COLOR)) {
+        glColor4f(ppi->color[0], ppi->color[1], ppi->color[2], ppi->color[3]);
+    }
+
+    ppi->constDirty = 0;
+}
+
+#endif /* ] HWGL_FIXED_FUNCTION */
+
+#ifndef HWGL_FIXED_FUNCTION /* [ generic vertex attributes */
+
 void hwGlEnableClientState( hwInt32 ena )
 {
     USE_PROG_INFO;
@@ -1525,6 +1695,79 @@ void hwGlDisableClientState( hwInt32 ena )
     ppi->vtxAttribEnables &= ~(1 << bit);
 }
 
+#else /* ] [ HWGL_FIXED_FUNCTION: the GL's own vertex arrays */
+
+/* The GL array for an hwGl one, or 0 if the GL has none: no tangents
+ * without shaders, and texture coordinates only for unit 0.
+ */
+static GLenum ffpArray( hwProgInfo *ppi, hwInt32 ena )
+{
+    switch (ena) {
+    case HWGL_VERTEX_ARRAY :    return GL_VERTEX_ARRAY;
+    case HWGL_COLOR_ARRAY :     return GL_COLOR_ARRAY;
+    case HWGL_NORMAL_ARRAY :    return GL_NORMAL_ARRAY;
+    case HWGL_TEXTURE_COORD_ARRAY :
+        if (ppi->clientActiveTexture == HWGL_TEXTURE0) {
+            return GL_TEXTURE_COORD_ARRAY;
+        }
+        return 0;
+    default :
+        return 0;
+    }
+}
+
+void hwGlEnableClientState( hwInt32 ena )
+{
+    USE_PROG_INFO;
+    int bit;
+    GLenum arr;
+
+    VALIDATE_PROG_INFO();
+
+    bit = getAttribNum(ppi, ena);
+    if (bit < 0) INVALID_ENUM_RETURN;
+
+    if (ppi->vtxAttribEnables & (1 << bit)) return;
+
+    arr = ffpArray(ppi, ena);
+    if (arr) glEnableClientState(arr);
+
+    if (bit == HWGL_VA_COLOR) {
+        DO_ENABLE(ENA_VERTEX_COLOR);
+    }
+
+    ppi->vtxAttribEnables |= (1 << bit);
+}
+
+void hwGlDisableClientState( hwInt32 ena )
+{
+    USE_PROG_INFO;
+    int bit;
+    GLenum arr;
+
+    VALIDATE_PROG_INFO();
+
+    bit = getAttribNum(ppi, ena);
+    if (bit < 0) INVALID_ENUM_RETURN;
+
+    if (!(ppi->vtxAttribEnables & (1 << bit))) return;
+
+    arr = ffpArray(ppi, ena);
+    if (arr) glDisableClientState(arr);
+
+    if (bit == HWGL_VA_COLOR) {
+        /* The current color is undefined after a color array: set it
+         * again before the next draw.
+         */
+        DO_DISABLE(ENA_VERTEX_COLOR);
+        DO_DIRTY(DIRTY_COLOR);
+    }
+
+    ppi->vtxAttribEnables &= ~(1 << bit);
+}
+
+#endif /* ] HWGL_FIXED_FUNCTION */
+
 void hwGlClientActiveTexture( hwInt32 tex )
 {
     USE_PROG_INFO;
@@ -1545,6 +1788,8 @@ void hwGlClientActiveTexture( hwInt32 tex )
         INVALID_ENUM_RETURN;
     }
 }
+
+#ifndef HWGL_FIXED_FUNCTION /* [ generic vertex attributes */
 
 void hwGlVertexPointer(hwInt32 size, hwInt32 typ,
                        hwInt32 stride, const void *ptr)
@@ -1593,6 +1838,44 @@ void hwGlTexCoordPointer(hwInt32 size, hwInt32 typ,
     bit = getAttribNum(ppi, HWGL_TEXTURE_COORD_ARRAY);
     glVertexAttribPointer(bit, size, typ, GL_FALSE, stride, ptr);
 }
+
+#else /* ] [ HWGL_FIXED_FUNCTION: the GL's own vertex arrays */
+
+void hwGlVertexPointer(hwInt32 size, hwInt32 typ,
+                       hwInt32 stride, const void *ptr)
+{
+    glVertexPointer(size, typ, stride, ptr);
+}
+
+void hwGlColorPointer(hwInt32 size, hwInt32 typ,
+                      hwInt32 stride, const void *ptr)
+{
+    glColorPointer(size, typ, stride, ptr);
+}
+
+void hwGlNormalPointer(hwInt32 typ, hwInt32 stride, const void *ptr)
+{
+    glNormalPointer(typ, stride, ptr);
+}
+
+void hwGlTangentPointer(hwInt32 typ, hwInt32 stride, const void *ptr)
+{
+    /* Tangents are for bump mapping, which needs shaders */
+}
+
+void hwGlTexCoordPointer(hwInt32 size, hwInt32 typ,
+                         hwInt32 stride, const void *ptr)
+{
+    USE_PROG_INFO;
+
+    VALIDATE_PROG_INFO();
+
+    if (ppi->clientActiveTexture == HWGL_TEXTURE0) {
+        glTexCoordPointer(size, typ, stride, ptr);
+    }
+}
+
+#endif /* ] HWGL_FIXED_FUNCTION */
 
 void hwGlColor4f(hwFloat r, hwFloat g, hwFloat b, hwFloat a)
 {

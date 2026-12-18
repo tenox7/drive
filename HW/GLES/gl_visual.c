@@ -833,7 +833,10 @@ void __hwGlGetExtensions( glDisplay *gldisp, glDrawable *draw )
 
     draw->maxTexNum = 1;
 
-#ifdef ANDROID_NDK
+#if defined(HWGL_FIXED_FUNCTION)
+    /* OpenGL 1.1: one texture unit, and no GL_MAX_TEXTURE_UNITS */
+    return;
+#elif defined(ANDROID_NDK)
     /* Some days, those Khronos GLES guys really tick me off.  Really? */
     glGetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS, &maxTexNum );
 #else

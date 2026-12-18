@@ -495,6 +495,15 @@ typedef struct {
 
     hwProgHash progHash[HWGL_PROG_HASH_SIZE];
     hwInt32 program;
+
+#ifdef HWGL_FIXED_FUNCTION
+    /* No shaders: hwGlBeginRendering hands the state above to the GL's
+     * own lights, fog and matrices (gl_state.c).
+     */
+    hwUint32 glEnables[NUM_ENABLE_WORDS];   /* What the GL has been told */
+    hwInt32 glFogMode;                      /* ...and its fog mode */
+    hwInt32 glReady;                        /* Set up once per context */
+#endif
 } hwProgInfo;
 
 #define DO_ENABLE_BITS(a,ena)   ((a)[(ena)>>5] |=  (1U << ((ena)&31)))

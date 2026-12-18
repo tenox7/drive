@@ -21,6 +21,7 @@
  *              time of day.
  */
 
+#include <time.h>
 #include "hw.h"
 #include "global.h"
 #include "drive.h"
@@ -1080,6 +1081,8 @@ void daylight_update(
 
     /* Update colors based on the computed time. */
     tm = localtime( &now_seconds );  
+    if (tm == NULL)		/* A time it cannot convert */
+	return;
     now_hours = hms_to_h(tm->tm_hour, tm->tm_min, tm->tm_sec);
     daylight_compute_colors( d, now_hours );
 

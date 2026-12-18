@@ -19,7 +19,8 @@
 /* sound.c */
 #if defined(HAVE_CONFIG_H)
 # include "config.h"
-#elif defined(_HPUX_SOURCE)
+#elif defined(_HPUX_SOURCE) && defined(HAVE_RTA)
+/* HP's Real-Time Audio library of HP-UX 9 and 10; later HP-UX lacks it */
 # define USE_RTA 1
 # define HAVE_SYS_AUDIO_H
 # undef  HAVE_SYS_SOUNDCARD_H

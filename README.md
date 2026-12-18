@@ -20,8 +20,9 @@ Company, released under the GPL v2; see COPYING.txt and LICENSE.TXT.
 Parts also carry Daryl Poe's own copyright.
 
 Upstream targets HP-UX, Linux/X11 with Motif, and Win32.  This fork
-builds and runs on current macOS, Linux and Windows with GLFW, and keeps
-only DRIVE and the HoverWare pieces it needs.
+builds and runs on current macOS, Linux and Windows with GLFW, and on
+HP-UX 11i with HP's OpenGL.  It keeps only DRIVE and the HoverWare
+pieces it needs.
 
 This tree is DRIVE plus the parts of HoverWare (HW) it needs:
 
@@ -41,6 +42,7 @@ BUILDING DRIVE ON MODERN SYSTEMS
     ./build.macos.sh    -- macOS (clang, Homebrew GLFW, arm64 or x86_64)
     ./build.linux.sh    -- Linux (gcc, system GLFW)
     ./build.windows.sh  -- Windows, in an MSYS2 MINGW64 shell
+    ./build.hpux.sh     -- HP-UX 11i on PA-RISC (gcc, HP's OpenGL 1.1)
 
 They produce DRIVE/drive and DRIVE/drive_server, .exe on Windows.  Linux
 needs build-essential, libglfw3-dev, libgl1-mesa-dev and libncurses-dev;
@@ -50,6 +52,10 @@ individual pieces can also be rebuilt with "make -f OSX_GLFW.mk",
 "make -f Linux_GLFW.mk" or "make -f Mingw_GLFW.mk" in those directories.
 Object files are not tagged by platform, so delete them before building
 the same tree for another one.
+
+build.hpux.sh is different: run it on the HP.  It builds out of the
+tree, into build/hpux/drive, and packs build/DRIVE-hpux-hppa64.tar.gz.
+On HP-UX, run.sh and justdrive.sh run that copy.
 
 The Windows binaries are statically linked and need nothing installed.
 The client has no console; the server wants a real one, so run it from

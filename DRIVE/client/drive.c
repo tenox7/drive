@@ -311,6 +311,12 @@ static void start_private_server(void)
 static pid_t private_server_pid;
 #define have_private_server()	(private_server_pid > 0)
 
+#ifdef __hpux
+/* HP-UX 11i v1 has putenv() but no setenv().  Only literals are set
+ * below, and putenv() may keep those. */
+#define setenv(name,value,overwrite)	putenv(name "=" value)
+#endif
+
 static void stop_private_server(void)
 {
     if (private_server_pid > 0) kill(private_server_pid,SIGTERM);
@@ -375,9 +381,11 @@ char *findServer(void)
 
 void badServerMessage(char *bad_server_name) {}
 void colornameToRGB(char *colorname, float *r, float *g, float *b) {}
+#ifndef __hpux		/* HP-UX has these, with other types */
 void cuserid( char *foo ) {}
 
 char *getlogin(void) {return "";}
+#endif
 
 #endif // ]
 

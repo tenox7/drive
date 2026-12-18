@@ -6,11 +6,16 @@
 set -e
 
 cd "$(dirname "$0")/DRIVE"
-DIR=$(pwd)
 
 case "$(uname)" in
 Darwin)       BUILD=../build.macos.sh ;;
 MINGW*|MSYS*) BUILD=../build.windows.sh; EXE=.exe ;;
+HP-UX)        BUILD=../build.hpux.sh
+    # That builds out of the tree, into build/hpux/drive: run that copy.
+    if [ -x $BUILD ]; then
+        [ -x ../build/hpux/drive/DRIVE/drive ] || $BUILD
+        cd ../build/hpux/drive/DRIVE
+    fi ;;
 *)            BUILD=../build.linux.sh ;;
 esac
 
@@ -18,6 +23,7 @@ if [ ! -x ./drive$EXE ] || [ ! -x ./drive_server$EXE ]; then
     [ -x "$BUILD" ] || { echo "Not built, and no $BUILD to build it with."; exit 1; }
     $BUILD
 fi
+DIR=$(pwd)
 
 start_server_window() {
     if [ "$(uname)" = Darwin ]; then

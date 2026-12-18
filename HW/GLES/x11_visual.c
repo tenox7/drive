@@ -365,6 +365,17 @@ void __hwGlInputHandler
     glctx->eventCB = callback;
 }
 
+/* HW's keyboard modifiers from an X event's state */
+static hwInt32 xKbdMods( unsigned int state )
+{
+    hwInt32 mods = 0;
+
+    if( state & ShiftMask )     mods |= HW_KBD_MOD_SHIFT;
+    if( state & ControlMask )   mods |= HW_KBD_MOD_CTRL;
+    if( state & Mod1Mask )      mods |= HW_KBD_MOD_ALT;
+    return mods;
+}
+
 void __hwGlCheckInput( hwDisplay display )
 {
     USE_GL_CTX(display);
@@ -404,29 +415,28 @@ void __hwGlCheckInput( hwDisplay display )
             if (report.xclient.data.l[0] == WM_DELETE_WINDOW) {
                 event.type = HW_INPUT_DESTROY;
                 (*callback)( (hwDrawable)glctx, &event );
+                /* As with GLFW: closing the window ends the program */
+                exit(0);
             }
             break;
 
         case ButtonPress :
         case ButtonRelease :
+            /* HW numbers the buttons from 0 (left); the wheel is not
+             * a button
+             */
+            if (report.xbutton.button < Button1 ||
+                report.xbutton.button > Button3)
+            {
+                break;
+            }
             event.button.type = (report.type == ButtonPress)
                         ? HW_INPUT_BUTTON_PRESS
                         : HW_INPUT_BUTTON_RELEASE;
             event.button.x = report.xbutton.x;
             event.button.y = report.xbutton.y;
-            event.button.button = report.xbutton.button;
-            event.button.kbdMods = 0;
-            if (report.xbutton.state & (ShiftMask|LockMask)) {
-                event.button.kbdMods |= HW_KBD_MOD_SHIFT;
-            }
-            if (report.xbutton.state & ControlMask) {
-                event.button.kbdMods |= HW_KBD_MOD_CTRL;
-            }
-            if (report.xbutton.state &
-                (Mod1Mask|Mod2Mask|Mod3Mask|Mod4Mask|Mod5Mask))
-            {
-                event.button.kbdMods |= HW_KBD_MOD_ALT;
-            }
+            event.button.button = report.xbutton.button - Button1;
+            event.button.kbdMods = xKbdMods( report.xbutton.state );
             (*callback)( (hwDrawable)glctx, &event );
             break;
         
@@ -435,7 +445,6 @@ void __hwGlCheckInput( hwDisplay display )
             event.pointer.x = report.xmotion.x;
             event.pointer.y = report.xmotion.y;
             event.pointer.buttonState = 0;
-            event.pointer.kbdMods = 0;
             if( report.xmotion.state & Button1Mask ) {
                 event.pointer.buttonState |= 1;
             }
@@ -445,23 +454,25 @@ void __hwGlCheckInput( hwDisplay display )
             if( report.xmotion.state & Button3Mask ) {
                 event.pointer.buttonState |= 4;
             }
-            if (report.xmotion.state & (ShiftMask|LockMask)) {
-                event.pointer.kbdMods |= HW_KBD_MOD_SHIFT;
-            }
-            if (report.xmotion.state & ControlMask) {
-                event.pointer.kbdMods |= HW_KBD_MOD_CTRL;
-            }
-            if (report.xmotion.state &
-                (Mod1Mask|Mod2Mask|Mod3Mask|Mod4Mask|Mod5Mask))
-            {
-                event.pointer.kbdMods |= HW_KBD_MOD_ALT;
-            }
+            /* As with GLFW: only drags are reported; the position is
+             * there for the asking (__hwGlGetMousePos)
+             */
+            if( !event.pointer.buttonState ) break;
+            event.pointer.kbdMods = xKbdMods( report.xmotion.state );
             (*callback)( (hwDrawable)glctx, &event );
             break;
+
         case KeyPress :
             n = 0;
-            i = XLookupString( (void *)&report, buff, 16, &KS, 0L );
+            i = XLookupString( &report.xkey, buff, 16, &KS, NULL );
+            event.keyboard.mods = xKbdMods( report.xkey.state );
             switch( KS ) {
+            case XK_Return :
+            case XK_KP_Enter :          n = '\n';               break;
+            case XK_Escape :            n = '\033';             break;
+            case XK_Tab :               n = '\t';               break;
+            case XK_BackSpace :         n = '\010';             break;
+            case XK_Delete :            n = '\177';             break;
             case XK_Left :              n = HW_KEY_LEFT;        break;
             case XK_Up :                n = HW_KEY_UP;          break;
             case XK_Right :             n = HW_KEY_RIGHT;       break;
@@ -474,11 +485,18 @@ void __hwGlCheckInput( hwDisplay display )
             case XK_F4 : case XK_F5 : case XK_F6 :
             case XK_F7 : case XK_F8 : case XK_F9 :
             case XK_F10 : case XK_F11 : case XK_F12 :
-                n = HW_KEY_F1 + (report.xkey.keycode - XK_F1);
+                n = HW_KEY_F1 + (KS - XK_F1);
                 break;
             default :
-                if( i == 1 ) {
-                    n = buff[0];
+                /* Typed characters come without modifiers, as from
+                 * GLFW's character callback; control characters not
+                 * at all
+                 */
+                if( (i == 1) && ((unsigned char)buff[0] >= 32)
+                             && ((unsigned char)buff[0] < 127) )
+                {
+                    n = (unsigned char)buff[0];
+                    event.keyboard.mods = 0;
                 }
                 break;
             }
@@ -488,6 +506,14 @@ void __hwGlCheckInput( hwDisplay display )
                 (*callback)( (hwDrawable)glctx, &event );
             }
             break;
+
+        case FocusIn :
+        case FocusOut :
+            event.focus.type = HW_INPUT_FOCUS;
+            event.focus.hasFocus = (report.type == FocusIn);
+            (*callback)( (hwDrawable)glctx, &event );
+            break;
+
         case Expose :
             event.expose.type = HW_INPUT_EXPOSE;
             n = 1 + report.xexpose.count;
@@ -597,19 +623,18 @@ hwDrawable __hwGlInitDrawable( hwDisplay display, OS_DRAWABLE_TYPE draw )
     return (hwDrawable)Result;
 }
 
+/* y counts up from the bottom of the window, as in GL and in
+ * glfw_visual.c: the callers (DRIVE's dash and map) are written for that.
+ */
 static void setP1P2( glDrawable *draw,
                 hwInt32 x, hwInt32 y, hwInt32 w, hwInt32 h )
 {
-    XWindowAttributes
-        Attrs;
-
-    if( !draw ) 
+    if( !draw )
         return;
 
-    XGetWindowAttributes( draw->disp->xdisp, draw->win, &Attrs );
     draw->VDC_XMax = draw->winW = w;
     draw->VDC_YMax = draw->winH = h;
-    glViewport( x, Attrs.height-(y+h), w, h );
+    glViewport( x, y, w, h );
 }
 
 static hwInt32 InitGraphicsFildes( glDrawable *draw )

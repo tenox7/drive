@@ -472,6 +472,9 @@ static void dlOptimInsertVBO( glDispList currList )
     GLuint
         ids[2];
 
+#ifdef HWGL_FIXED_FUNCTION
+    return;     /* OpenGL 1.1: no buffer objects */
+#else
     if( !__hwglDoVbo ) return;
 
     /* Count vertices, indices */
@@ -552,6 +555,7 @@ static void dlOptimInsertVBO( glDispList currList )
 
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+#endif
 }
 
 void __hwGlCloseList( hwDisplay disp )
@@ -623,8 +627,10 @@ void __hwGlCallList( hwDisplay disp, hwInt32 dl )
     {
         switch( currCall->hdr.elemType ) {
         case GL_DL_BUFF_OBJS :
+#ifndef HWGL_FIXED_FUNCTION
             glBindBuffer(GL_ARRAY_BUFFER, currCall->vbo.vBO );
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, currCall->vbo.iBO );
+#endif
             break;
         case GL_DL_SET_POINTERS :
             __hwGlSetOffsPointers( glctx,
@@ -691,9 +697,11 @@ void __hwGlCallList( hwDisplay disp, hwInt32 dl )
             break;
         }
     }
+#ifndef HWGL_FIXED_FUNCTION
     /* Turn off VBOs */
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+#endif
 }
 
 void __hwGlDestroyList( hwDisplay disp, hwInt32 dl )
@@ -728,9 +736,11 @@ void __hwGlDestroyList( hwDisplay disp, hwInt32 dl )
         /* Do any special handling necessary */
         switch( currCall->hdr.elemType ) {
         case GL_DL_BUFF_OBJS :
+#ifndef HWGL_FIXED_FUNCTION
             ids[0] = currCall->vbo.vBO;
             ids[1] = currCall->vbo.iBO;
             glDeleteBuffers(2, ids);
+#endif
             break;
         }
 

@@ -254,8 +254,11 @@ static void check_already_running(
 	    perror("");
 	    exit(1);
 	}
-	/* Clear it */
-	if (semctl(semid,0,SETVAL,1) == -1) {
+	/* Clear it.  semctl() takes a union, not an int: on a big-endian
+	 * 64-bit machine (HP-UX on PA-RISC) a bare 1 sets the value to 0. */
+	union { int val; struct semid_ds *buf; unsigned short *array; } arg;
+	arg.val = 1;
+	if (semctl(semid,0,SETVAL,arg) == -1) {
 	    fprintf(stderr,"Cannot clear semaphore.  Aborting.\n");
 	    perror("");
 	    exit(1);
@@ -2821,6 +2824,7 @@ int main(
     int query_socket;
     int n;
     double prevtm, currtm;
+    int slice_left;
     hwDisplay hw_disp;
     hwObject texture;
     char *map_file = NULL;
@@ -3024,7 +3028,16 @@ server_mode |= SERVER_MODE_DEMO;
      */
     while ( !done )
     {
-        n = IPCServer(listen_socket->socketnum, query_socket, SERVER_TSLICE,
+	/* Wait only for what is left of this time slice.  Waiting a whole
+	 * slice each time meant that a client's message, which wakes the
+	 * select() early, put off the next update by up to a slice: on
+	 * HP-UX, with its 10 ms clock ticks, 16 updates a second instead
+	 * of 25, and the game in slow motion.
+	 */
+	slice_left = SERVER_TSLICE - (int)((SrvGetTime() - prevtm) * 1000000.0);
+	if (slice_left < 0) slice_left = 0;
+	if (slice_left > SERVER_TSLICE) slice_left = SERVER_TSLICE;
+        n = IPCServer(listen_socket->socketnum, query_socket, slice_left,
                       sockList, numSocks);
         if (n < 0) {
             /* Some error of some kind */
@@ -3060,7 +3073,12 @@ server_mode |= SERVER_MODE_DEMO;
 	    else {
 		server_update();
 	    }
-            prevtm = currtm;
+	    /* Count the next slice from when this one was due, so that
+	     * late wake-ups do not add up; but do not race to catch up
+	     * after a long stall.
+	     */
+            prevtm += SERVER_TSLICE / 1000000.0;
+            if (currtm - prevtm > SERVER_TSLICE / 1000000.0) prevtm = currtm;
         }
 
         if (Connects) {
